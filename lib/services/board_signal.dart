@@ -213,7 +213,7 @@ class BoardSignal {
         return;
       }
       _attach(socket);
-      send(ResumeMessage(session: session));
+      send(ResumeMessage(session: session, recording: _recording));
     } catch (e) {
       debugPrint('訊息連線：新的那條連不上（$e）');
       // 連不上：讓它跟「沒有回應」一樣，下一輪直接再試（或放棄）。
@@ -348,5 +348,6 @@ String describeByeReason(ByeReason reason) => switch (reason) {
   ByeReason.boardStopped => '看板端不給看了',
   ByeReason.boardUnregistered => '看板端撤銷註冊了',
   ByeReason.versionMismatch => '看板端和鄉民端的版本不同，請兩邊都更新',
+  ByeReason.cameraUnavailable => '看板端的鏡頭開不了',
   ByeReason.viewerLeft => '已結束觀看',
 };

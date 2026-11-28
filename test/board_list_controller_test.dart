@@ -62,7 +62,7 @@ void main() {
 
     test('格式不對時不會去連，直接顯示原因', () async {
       final controller = build();
-      expect(await controller.addManual('1.2.3.4:abc'), isFalse);
+      expect(await controller.addManual('192.168.1.4:abc'), isFalse);
       expect(controller.manualError, isNotNull);
       expect(probe.probed, isEmpty);
     });

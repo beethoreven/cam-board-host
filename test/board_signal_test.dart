@@ -76,6 +76,19 @@ void main() {
     expect(signal.reconnects, greaterThanOrEqualTo(1));
   });
 
+  test('接回時告訴看板端現在有沒有在抄錄', () async {
+    final signal = connectTo(board);
+    await signal.connect();
+    await wait(100);
+    signal.recording = true;
+    await wait(50);
+    board.connections.single.mute();
+    await wait(500);
+
+    final resume = board.connections[1].received.first as ResumeMessage;
+    expect(resume.recording, isTrue);
+  });
+
   test('接回之後看板端的訊息照常收得到', () async {
     final signal = connectTo(board);
     final offers = <SignalMessage>[];

@@ -130,7 +130,7 @@ void main() {
 
     testWidgets('手動輸入格式不對的位址：顯示原因', (tester) async {
       await pumpApp(tester);
-      await tester.enterText(find.byKey(const Key('address')), '1.2.3.4:abc');
+      await tester.enterText(find.byKey(const Key('address')), '192.168.1.4:abc');
       await tester.tap(find.text('加入'));
       await tester.pumpAndSettle();
 
