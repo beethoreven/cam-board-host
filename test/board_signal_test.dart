@@ -235,6 +235,20 @@ void main() {
     expect(board.connections, hasLength(1));
   });
 
+  test('看板端說結束之後馬上關掉連線（真的看板端都這樣做）：照它給的原因結束，不重連', () async {
+    final signal = connectTo(board);
+    await signal.connect();
+    await wait(100);
+
+    board.connections.single.dismiss(ByeReason.pairingRequired);
+
+    final end = await signal.ended.timeout(const Duration(seconds: 2));
+    expect(end.reason, ByeReason.pairingRequired);
+    expect(end.message, '這個看板需要配對碼');
+    await wait(300);
+    expect(board.connections, hasLength(1), reason: '不該再連回去');
+  });
+
   test('接回時看板端說不認得：結束', () async {
     board.refuseResume = true;
     final signal = connectTo(board);
@@ -334,6 +348,12 @@ class _Connection {
     try {
       socket.add(message.encode());
     } catch (_) {}
+  }
+
+  /// 像真的看板端一樣結束這位鄉民端：送出原因，緊接著關掉連線。
+  void dismiss(ByeReason reason) {
+    socket.add(ByeMessage(reason).encode());
+    unawaited(socket.close());
   }
 
   void sendShot(int id, RawFrame frame) {

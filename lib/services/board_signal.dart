@@ -127,8 +127,12 @@ class BoardSignal {
     _socket = socket;
     _subscription = socket.listen(
       (raw) => _handling = _handling.then((_) => _onRaw(generation, raw)),
-      onDone: () => _socketGone(generation),
-      onError: (_) => _socketGone(generation),
+      // 斷線也要排在還沒處理完的訊息後面。看板端結束一位鄉民端時，是送出原因後
+      // 馬上關掉連線，兩件事會一起到：先處理「斷了」的話會去換連線，那則原因
+      // 就被當成舊連線的東西丟掉，使用者看不到真正的原因，還會一直重連。
+      onDone: () => _handling = _handling.then((_) => _socketGone(generation)),
+      onError: (_) =>
+          _handling = _handling.then((_) => _socketGone(generation)),
       cancelOnError: true,
     );
   }
