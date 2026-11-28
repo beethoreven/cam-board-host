@@ -79,6 +79,25 @@ class ViewerController extends ChangeNotifier {
   String? get notice => _notice;
   String? _notice;
 
+  /// 剛才點的看板要求配對碼（或帶的配對碼不對）：要請使用者輸入。沒有時是 null。
+  BoardInfo? get pairingBoard => _pairingBoard;
+  BoardInfo? _pairingBoard;
+
+  /// 使用者輸入了配對碼：帶著它再連一次。
+  Future<void> submitPairingCode(String code) async {
+    final board = _pairingBoard;
+    if (board == null || code.trim().isEmpty) return;
+    await watch(board, code: code.trim());
+  }
+
+  /// 使用者不輸入配對碼了。
+  void cancelPairing() {
+    if (_pairingBoard == null) return;
+    _pairingBoard = null;
+    _notice = null;
+    notifyListeners();
+  }
+
   /// 名稱欄位裡的文字。使用者沒取過名稱時是這台電腦的名稱。
   String get viewerNameInput => _viewerNameInput ?? _defaultName;
   String? _viewerNameInput;
@@ -226,8 +245,10 @@ class ViewerController extends ChangeNotifier {
   }
 
   /// 點了清單上的一個看板。已經在看別的看板時不會有作用。
-  Future<void> watch(BoardInfo board) async {
+  /// [code] 是配對碼，看板端有要求時才需要。
+  Future<void> watch(BoardInfo board, {String code = ''}) async {
     if (state != ViewerState.browsing) return;
+    _pairingBoard = null;
     // 看板端廣播時就說了它的版本：不一樣的話不用連過去才知道。
     final protocol = board.protocol;
     if (protocol != null && protocol != protocolVersion) {
@@ -248,7 +269,7 @@ class ViewerController extends ChangeNotifier {
     _events = link.events.listen(_onEvent);
     _connectTimer = Timer(_connectTimeout, _onConnectTimeout);
     notifyListeners();
-    await link.connect(board, viewerName: viewerName);
+    await link.connect(board, viewerName: viewerName, code: code);
   }
 
   void _onEvent(BoardLinkEvent event) {
@@ -321,6 +342,11 @@ class ViewerController extends ChangeNotifier {
     _events?.cancel();
     _events = null;
     _link = null;
+    // 看板端要配對碼、或剛才帶的不對：記下是哪個看板，清單上會請使用者輸入。
+    _pairingBoard =
+        reason == ByeReason.pairingRequired || reason == ByeReason.pairingWrong
+        ? _board
+        : null;
     _board = null;
     _video = null;
     _notice = notice;

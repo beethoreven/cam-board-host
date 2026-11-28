@@ -65,6 +65,9 @@ class CamBoardApp extends StatelessWidget {
                 controller: listController,
                 onWatch: viewerController.watch,
                 notice: viewerController.notice,
+                pairingBoard: viewerController.pairingBoard,
+                onPairingCode: viewerController.submitPairingCode,
+                onPairingCancel: viewerController.cancelPairing,
                 viewerName: viewerController.viewerNameInput,
                 onViewerNameChanged: viewerController.setViewerName,
               )

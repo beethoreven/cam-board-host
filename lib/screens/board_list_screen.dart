@@ -12,7 +12,19 @@ class BoardListScreen extends StatefulWidget {
     required this.viewerName,
     required this.onViewerNameChanged,
     this.notice,
+    this.pairingBoard,
+    this.onPairingCode,
+    this.onPairingCancel,
   });
+
+  /// 剛才點的看板要求配對碼：顯示輸入框。沒有時是 null。
+  final BoardInfo? pairingBoard;
+
+  /// 使用者輸入了配對碼。
+  final void Function(String code)? onPairingCode;
+
+  /// 使用者不輸入了。
+  final VoidCallback? onPairingCancel;
 
   final BoardListController controller;
 
@@ -35,6 +47,13 @@ class BoardListScreen extends StatefulWidget {
 class _BoardListScreenState extends State<BoardListScreen> {
   final _address = TextEditingController();
   late final _name = TextEditingController(text: widget.viewerName);
+  final _code = TextEditingController();
+
+  void _submitCode() {
+    final code = _code.text;
+    _code.clear();
+    widget.onPairingCode?.call(code);
+  }
 
   @override
   void initState() {
@@ -46,6 +65,7 @@ class _BoardListScreenState extends State<BoardListScreen> {
   void dispose() {
     _address.dispose();
     _name.dispose();
+    _code.dispose();
     super.dispose();
   }
 
@@ -79,6 +99,38 @@ class _BoardListScreenState extends State<BoardListScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
                 child: Text(notice),
+              ),
+            if (widget.pairingBoard case final board?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('pairingCode'),
+                        controller: _code,
+                        autofocus: true,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: '配對碼',
+                          hintText: '「${board.name}」畫面上顯示的配對碼',
+                          border: const OutlineInputBorder(),
+                        ),
+                        onSubmitted: (_) => _submitCode(),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    FilledButton(
+                      onPressed: _submitCode,
+                      child: const Text('送出'),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: widget.onPairingCancel,
+                      child: const Text('取消'),
+                    ),
+                  ],
+                ),
               ),
             if (controller.searchError case final error?)
               Padding(

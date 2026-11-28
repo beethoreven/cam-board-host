@@ -94,10 +94,18 @@ class FakeBoardLink implements BoardLink {
       _events.add(LinkEnded(message, reason: reason));
 
   @override
-  Future<void> connect(BoardInfo board, {required String viewerName}) async {
+  Future<void> connect(
+    BoardInfo board, {
+    required String viewerName,
+    String code = '',
+  }) async {
     connectedTo = board;
     joinedAs = viewerName;
+    joinedWithCode = code;
   }
+
+  /// 加入時帶的配對碼。
+  String? joinedWithCode;
 
   @override
   void startRecording() => recordingSignals.add('start');

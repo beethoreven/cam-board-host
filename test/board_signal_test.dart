@@ -76,6 +76,20 @@ void main() {
     expect(signal.reconnects, greaterThanOrEqualTo(1));
   });
 
+  test('加入時帶上配對碼', () async {
+    final signal = BoardSignal(
+      uri: Uri.parse('ws://127.0.0.1:${board.port}'),
+      viewerName: '阿明',
+      code: '123456',
+    );
+    await signal.connect();
+    await wait(100);
+
+    final join = board.connections.single.received.first as JoinMessage;
+    expect(join.code, '123456');
+    await signal.close();
+  });
+
   test('接回時告訴看板端現在有沒有在抄錄', () async {
     final signal = connectTo(board);
     await signal.connect();

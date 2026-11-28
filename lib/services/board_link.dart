@@ -55,9 +55,14 @@ final class LinkEnded extends BoardLinkEvent {
 abstract interface class BoardLink {
   Stream<BoardLinkEvent> get events;
 
-  /// 連到看板並要求觀看，[viewerName] 是報給看板端的鄉民名稱。
+  /// 連到看板並要求觀看，[viewerName] 是報給看板端的鄉民名稱，
+  /// [code] 是配對碼（看板端有要求時才需要）。
   /// 連不上時會從 [events] 送出 [LinkEnded]。
-  Future<void> connect(BoardInfo board, {required String viewerName});
+  Future<void> connect(
+    BoardInfo board, {
+    required String viewerName,
+    String code = '',
+  });
 
   /// 告訴看板端：我開始抄錄了，之後拍的照片請傳給我。
   void startRecording();
@@ -137,7 +142,11 @@ class WebRtcBoardLink implements BoardLink {
   Stream<BoardLinkEvent> get events => _events.stream;
 
   @override
-  Future<void> connect(BoardInfo board, {required String viewerName}) async {
+  Future<void> connect(
+    BoardInfo board, {
+    required String viewerName,
+    String code = '',
+  }) async {
     try {
       await _renderer.initialize();
       _renderer.onResize = _reportSize;
@@ -146,7 +155,11 @@ class WebRtcBoardLink implements BoardLink {
       return;
     }
     if (_closed) return;
-    final signal = BoardSignal(uri: board.signalUri, viewerName: viewerName);
+    final signal = BoardSignal(
+      uri: board.signalUri,
+      viewerName: viewerName,
+      code: code,
+    );
     _signal = signal;
     _messages = signal.messages.listen(
       (message) => _handling = _handling.then((_) => _onMessage(message)),

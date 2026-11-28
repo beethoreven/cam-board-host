@@ -17,6 +17,7 @@ class BoardSignal {
   BoardSignal({
     required this.uri,
     required this.viewerName,
+    this.code = '',
     this.interval = heartbeatInterval,
     this.silenceTimeout = heartbeatTimeout,
     this.shotTimeout = shotDataTimeout,
@@ -27,6 +28,9 @@ class BoardSignal {
 
   final Uri uri;
   final String viewerName;
+
+  /// 配對碼。看板端有要求時才需要。
+  final String code;
 
   /// 多久問一次「你還在嗎」。
   final Duration interval;
@@ -106,7 +110,7 @@ class BoardSignal {
         return;
       }
       _attach(socket);
-      send(JoinMessage(name: viewerName, session: session));
+      send(JoinMessage(name: viewerName, session: session, code: code));
       _timer = Timer.periodic(interval, (_) => _tick());
     } on TimeoutException {
       _end('連線逾時，請確認兩台裝置在同一個網路');
@@ -349,5 +353,8 @@ String describeByeReason(ByeReason reason) => switch (reason) {
   ByeReason.boardUnregistered => '看板端撤銷註冊了',
   ByeReason.versionMismatch => '看板端和鄉民端的版本不同，請兩邊都更新',
   ByeReason.cameraUnavailable => '看板端的鏡頭開不了',
+  ByeReason.pairingRequired => '這個看板需要配對碼',
+  ByeReason.pairingWrong => '配對碼不對',
+  ByeReason.pairingLocked => '配對碼錯太多次，請過 30 秒再試',
   ByeReason.viewerLeft => '已結束觀看',
 };

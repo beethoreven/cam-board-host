@@ -79,6 +79,57 @@ void main() {
       expect(h.window.videoMode, isFalse);
     });
 
+    test('看板端要配對碼：回到清單並記下是哪個看板；輸入後帶著配對碼再連一次', () async {
+      await h.controller.watch(board);
+      h.link.emitEnded('這個看板需要配對碼', reason: ByeReason.pairingRequired);
+
+      expect(h.controller.state, ViewerState.browsing);
+      expect(h.controller.pairingBoard, board);
+      expect(h.controller.notice, '這個看板需要配對碼');
+
+      await h.controller.submitPairingCode(' 123456 ');
+
+      expect(h.links, hasLength(2));
+      expect(h.link.connectedTo, board);
+      expect(h.link.joinedWithCode, '123456');
+      expect(h.controller.pairingBoard, isNull);
+    });
+
+    test('配對碼不對：再請使用者輸入一次', () async {
+      await h.controller.watch(board, code: '000000');
+      h.link.emitEnded('配對碼不對', reason: ByeReason.pairingWrong);
+
+      expect(h.controller.pairingBoard, board);
+      expect(h.controller.notice, '配對碼不對');
+    });
+
+    test('不輸入配對碼了：收掉輸入框和提示', () async {
+      await h.controller.watch(board);
+      h.link.emitEnded('這個看板需要配對碼', reason: ByeReason.pairingRequired);
+      h.controller.cancelPairing();
+
+      expect(h.controller.pairingBoard, isNull);
+      expect(h.controller.notice, isNull);
+      // 沒有要輸入的看板時，送出配對碼不做任何事。
+      await h.controller.submitPairingCode('123456');
+      expect(h.links, hasLength(1));
+    });
+
+    test('別的原因結束（包含錯太多次）不會跳出配對碼輸入框', () async {
+      await h.controller.watch(board);
+      h.link.emitEnded('配對碼錯太多次，請過 30 秒再試', reason: ByeReason.pairingLocked);
+      expect(h.controller.pairingBoard, isNull);
+
+      await h.controller.watch(board);
+      h.link.emitEnded('看板端不給看了', reason: ByeReason.boardStopped);
+      expect(h.controller.pairingBoard, isNull);
+    });
+
+    test('平常點看板不帶配對碼', () async {
+      await h.controller.watch(board);
+      expect(h.link.joinedWithCode, '');
+    });
+
     test('連不上：回到清單並記下原因', () async {
       await h.controller.watch(board);
       h.link.emitEnded('連不上看板端，它可能已經撤銷註冊');

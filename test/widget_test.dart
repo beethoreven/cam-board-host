@@ -130,7 +130,10 @@ void main() {
 
     testWidgets('手動輸入格式不對的位址：顯示原因', (tester) async {
       await pumpApp(tester);
-      await tester.enterText(find.byKey(const Key('address')), '192.168.1.4:abc');
+      await tester.enterText(
+        find.byKey(const Key('address')),
+        '192.168.1.4:abc',
+      );
       await tester.tap(find.text('加入'));
       await tester.pumpAndSettle();
 
@@ -273,6 +276,29 @@ void main() {
 
       expect(find.text('看板清單'), findsOneWidget);
       expect(find.text('看板端不給看了'), findsOneWidget);
+    });
+
+    testWidgets('看板端要配對碼：清單上出現輸入框，送出後帶著配對碼再連', (tester) async {
+      await pumpApp(tester);
+      browser.emitFound('甲班', a);
+      await tester.pump();
+      expect(find.byKey(const Key('pairingCode')), findsNothing);
+
+      await tester.tap(find.text('甲班'));
+      await tester.pump();
+      viewer.link.emitEnded('這個看板需要配對碼', reason: ByeReason.pairingRequired);
+      await tester.pumpAndSettle();
+
+      expect(find.text('這個看板需要配對碼'), findsOneWidget);
+      await tester.enterText(find.byKey(const Key('pairingCode')), '123456');
+      await tester.tap(find.text('送出'));
+      await tester.pump();
+
+      expect(viewer.links, hasLength(2));
+      expect(viewer.link.joinedWithCode, '123456');
+      // 收掉第二次連線的逾時計時，免得它留到測試結束之後。
+      await viewer.controller.stop();
+      await tester.pumpAndSettle();
     });
 
     testWidgets('回到清單後，看板的出現與消失仍然會更新', (tester) async {
