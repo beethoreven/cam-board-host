@@ -112,4 +112,43 @@ void main() {
 
     expect(controller.searchError, isNotNull);
   });
+
+  group('重新確認手動加入的看板', () {
+    test('那個位址上的看板改了名字：清單跟著更新', () async {
+      final controller = build();
+      await controller.addManual('192.168.1.20');
+      expect(controller.boards.single.name, '乙班');
+
+      probe.names['192.168.1.20:47800'] = '換人了';
+      await controller.recheckManual();
+
+      expect(controller.boards.single.name, '換人了');
+      expect(controller.isUnreachable(controller.boards.single), isFalse);
+    });
+
+    test('連不上：標示出來但不移除；連得上之後標示消失', () async {
+      final controller = build();
+      await controller.addManual('192.168.1.20');
+      probe.names.remove('192.168.1.20:47800');
+      await controller.recheckManual();
+
+      expect(controller.boards, hasLength(1));
+      expect(controller.isUnreachable(controller.boards.single), isTrue);
+
+      probe.names['192.168.1.20:47800'] = '乙班';
+      await controller.recheckManual();
+      expect(controller.isUnreachable(controller.boards.single), isFalse);
+    });
+
+    test('自動搜尋到的看板不用重新確認', () async {
+      final controller = build();
+      await controller.start();
+      browser.emitFound('甲班', a);
+      await Future<void>.delayed(Duration.zero);
+      final before = probe.probed.length;
+      await controller.recheckManual();
+
+      expect(probe.probed.length, before);
+    });
+  });
 }

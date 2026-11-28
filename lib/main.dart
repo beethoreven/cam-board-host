@@ -34,6 +34,7 @@ Future<void> main() async {
       listController: BoardListController(
         browser: BonsoirBoardBrowser(),
         probe: probeBoard,
+        manualRecheckEvery: const Duration(seconds: 20),
       ),
       viewerController: viewerController,
       window: window,

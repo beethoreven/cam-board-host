@@ -149,7 +149,11 @@ class _BoardListScreenState extends State<BoardListScreen> {
                           ListTile(
                             leading: const Icon(Icons.videocam_outlined),
                             title: Text(board.name),
-                            subtitle: Text(board.address),
+                            subtitle: Text(
+                              controller.isUnreachable(board)
+                                  ? '${board.address}（連不上）'
+                                  : board.address,
+                            ),
                             // 手動加入的不會自己消失，要能移除。
                             trailing: controller.isManual(board)
                                 ? IconButton(
