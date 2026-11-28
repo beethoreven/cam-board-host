@@ -8,6 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// 用真的 WebSocket 連線測「訊息連線會自己救」。這裡的看板端是測試自己扮演的，
 /// 可以故意不回應、說要傳照片卻不傳。時間都縮短，測試才跑得快。
+
+import 'tls_for_tests.dart';
+
 void main() {
   late _FakeBoard board;
   BoardSignal? signal;
@@ -88,6 +91,30 @@ void main() {
     final join = board.connections.single.received.first as JoinMessage;
     expect(join.code, '123456');
     await signal.close();
+  });
+
+  test('對加密的看板端（自簽憑證）連得上，訊息照常收送', () async {
+    final server = await HttpServer.bindSecure(
+      InternetAddress.loopbackIPv4,
+      0,
+      testServerContext(),
+    );
+    final joins = <SignalMessage>[];
+    server.listen((request) async {
+      final socket = await WebSocketTransformer.upgrade(request);
+      socket.add(const HelloMessage(name: '教室白板').encode());
+      socket.listen((raw) => joins.add(SignalMessage.decode(raw as String)));
+    });
+    final signal = BoardSignal(
+      uri: Uri.parse('wss://127.0.0.1:${server.port}'),
+      viewerName: '阿明',
+    );
+    await signal.connect();
+    await wait(200);
+
+    expect(joins.first, isA<JoinMessage>());
+    await signal.close();
+    await server.close(force: true);
   });
 
   test('接回時告訴看板端現在有沒有在抄錄', () async {

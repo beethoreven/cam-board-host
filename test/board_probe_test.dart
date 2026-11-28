@@ -5,12 +5,20 @@ import 'package:cam_board_host/services/board_probe.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// 這裡架一個真的 WebSocket 伺服器來扮演看板端，確認試連的行為。
+
+import 'tls_for_tests.dart';
+
 void main() {
   late HttpServer server;
 
   /// 啟動伺服器，連線建立後送出 [firstMessage]（null 表示什麼都不送）。
   Future<BoardInfo> serve(String? firstMessage) async {
-    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    // 真的看板端只收加密的連線，這裡扮演的也一樣。
+    server = await HttpServer.bindSecure(
+      InternetAddress.loopbackIPv4,
+      0,
+      testServerContext(),
+    );
     server.listen((request) async {
       final socket = await WebSocketTransformer.upgrade(request);
       if (firstMessage != null) socket.add(firstMessage);

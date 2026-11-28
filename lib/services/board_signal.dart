@@ -5,6 +5,8 @@ import 'dart:math';
 import 'package:cam_board_core/cam_board_core.dart';
 import 'package:flutter/foundation.dart';
 
+import 'board_socket.dart';
+
 /// 鄉民端對看板端的「訊息連線」（WebSocket），會自己救：
 ///
 /// - 每隔一下問看板端「你還在嗎」，太久沒有任何回應就換一條新的連線，
@@ -103,8 +105,7 @@ class BoardSignal {
   Future<void> connect() async {
     _clock.start();
     try {
-      final socket = await WebSocket.connect(uri.toString())
-          .timeout(connectTimeout);
+      final socket = await connectBoardSocket(uri).timeout(connectTimeout);
       if (_closed) {
         await socket.close();
         return;
@@ -214,8 +215,7 @@ class BoardSignal {
       ..reset()
       ..ask(_clock.elapsed);
     try {
-      final socket = await WebSocket.connect(uri.toString())
-          .timeout(silenceTimeout);
+      final socket = await connectBoardSocket(uri).timeout(silenceTimeout);
       if (_closed) {
         await socket.close();
         return;

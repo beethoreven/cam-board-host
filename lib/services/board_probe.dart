@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:cam_board_core/cam_board_core.dart';
 
+import 'board_socket.dart';
+
 /// 連不上看板，或對方不是看板。[message] 可以直接顯示給使用者。
 class BoardProbeException implements Exception {
   const BoardProbeException(this.message);
@@ -25,8 +27,7 @@ Future<String> probeBoard(
 }) async {
   WebSocket? socket;
   try {
-    socket = await WebSocket.connect(board.signalUri.toString())
-        .timeout(timeout);
+    socket = await connectBoardSocket(board.signalUri).timeout(timeout);
     final first = await socket.first.timeout(timeout);
     final message = SignalMessage.decode(first as String);
     if (message is! HelloMessage) {
