@@ -10,7 +10,7 @@ import 'package:integration_test/integration_test.dart';
 /// 連到一個真的看板（一支已經註冊的手機），確認真的收得到畫面。
 ///
 /// 需要一支和這台 Mac 在同一個網路、已經在看板端按了「註冊」的手機。
-/// 用 `--dart-define=BOARD=192.168.1.115:47800` 指定位址；沒指定時整組測試跳過。
+/// 用 `--dart-define=BOARD=<看板端畫面上顯示的位址>` 指定位址；沒指定時整組測試跳過。
 /// 執行方式見 README。
 const _boardAddress = String.fromEnvironment('BOARD');
 

@@ -38,7 +38,7 @@ void main() {
           shots: FileShotStore(),
           pickFolder: () async => null,
           nameStore: PrefsViewerNameStore(),
-          defaultName: computerName(),
+          defaultName: defaultViewerName,
         ),
         window: window,
       ),

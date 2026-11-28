@@ -25,7 +25,7 @@ Future<void> main() async {
     shots: FileShotStore(),
     pickFolder: pickFolderWithSystemDialog,
     nameStore: PrefsViewerNameStore(),
-    defaultName: computerName(),
+    defaultName: defaultViewerName,
   );
   // 名稱欄位一出現就要有上次的名稱，所以先讀好再顯示畫面。
   await viewerController.loadViewerName();

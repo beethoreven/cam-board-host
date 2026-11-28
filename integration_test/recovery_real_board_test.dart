@@ -12,7 +12,7 @@ import 'package:integration_test/integration_test.dart';
 /// 2. 把視訊連線硬關掉。預期鄉民端發現畫面停住，請看板端重建，畫面恢復。
 ///
 /// 需要有人（或 adb）在測試每次印出「請在看板端按拍照」之後 20 秒內按一次。
-/// 用 `--dart-define=BOARD=192.168.1.115:47800` 指定位址；沒指定時跳過。
+/// 用 `--dart-define=BOARD=<看板端畫面上顯示的位址>` 指定位址；沒指定時跳過。
 const _boardAddress = String.fromEnvironment('BOARD');
 
 void main() {

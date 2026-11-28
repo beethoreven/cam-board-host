@@ -13,7 +13,7 @@ import 'package:integration_test/integration_test.dart';
 /// 把收到的照片存成檔案，並確認它是一張完整的 PNG。
 ///
 /// 需要有人（或 adb）在測試印出「請在看板端按拍照」之後 60 秒內按一次看板端的「拍照」。
-/// 用 `--dart-define=BOARD=192.168.1.115:47800` 指定位址；沒指定時整組測試跳過。
+/// 用 `--dart-define=BOARD=<看板端畫面上顯示的位址>` 指定位址；沒指定時整組測試跳過。
 const _boardAddress = String.fromEnvironment('BOARD');
 
 void main() {

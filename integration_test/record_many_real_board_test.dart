@@ -10,7 +10,7 @@ import 'package:integration_test/integration_test.dart';
 ///
 /// 用來查「第一張收得到、後面的收不到」這類問題。測試本身不按拍照，
 /// 要有人（或 adb）在這段時間內按看板端的「拍照」。
-/// 用 `--dart-define=BOARD=192.168.1.115:47800` 指定位址；沒指定時跳過。
+/// 用 `--dart-define=BOARD=<看板端畫面上顯示的位址>` 指定位址；沒指定時跳過。
 /// `--dart-define=SECONDS=90` 可以改要等多久（預設 90 秒）。
 const _boardAddress = String.fromEnvironment('BOARD');
 const _seconds = int.fromEnvironment('SECONDS', defaultValue: 90);

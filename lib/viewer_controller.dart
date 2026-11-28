@@ -32,7 +32,7 @@ class ViewerController extends ChangeNotifier {
   final FolderPicker _pickFolder;
   final ViewerNameStore _nameStore;
 
-  /// 使用者沒取名稱時用的名稱（這台電腦的名稱）。
+  /// 使用者沒取名稱時用的名稱（core 的 [defaultViewerName]）。
   final String _defaultName;
   final DateTime Function() _now;
   final ViewerRecording _recording = ViewerRecording();
@@ -98,11 +98,11 @@ class ViewerController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// 名稱欄位裡的文字。使用者沒取過名稱時是這台電腦的名稱。
+  /// 名稱欄位裡的文字。使用者沒取過名稱時是預設的名稱。
   String get viewerNameInput => _viewerNameInput ?? _defaultName;
   String? _viewerNameInput;
 
-  /// 報給看板端的名稱。欄位被清空時用這台電腦的名稱。
+  /// 報給看板端的名稱。欄位被清空時用預設的名稱。
   String get viewerName {
     final typed = viewerNameInput.trim();
     return typed.isEmpty ? _defaultName : typed;
