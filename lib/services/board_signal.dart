@@ -54,7 +54,12 @@ class BoardSignal {
   StreamSubscription<Object?>? _subscription;
 
   /// 目前是第幾條連線。舊連線晚到的訊息和斷線通知靠它分辨出來，不能算數。
+  /// 決定換連線的那一刻就加一（不是等新的接上才加）：新的那條連不上時，
+  /// 舊的那條晚到的東西一樣不能算。
   int _generation = 0;
+
+  /// 接上過幾條連線。
+  int _attached = 0;
   Timer? _timer;
   bool _closed = false;
   bool _reconnecting = false;
@@ -80,7 +85,7 @@ class BoardSignal {
   Future<({String message, ByeReason? reason})> get ended => _ended.future;
 
   /// 成功換過幾次連線（查問題和測試用）。
-  int get reconnects => _generation > 0 ? _generation - 1 : 0;
+  int get reconnects => _attached > 0 ? _attached - 1 : 0;
 
   static String _newSession() {
     final random = Random.secure();
@@ -114,6 +119,7 @@ class BoardSignal {
 
   void _attach(WebSocket socket) {
     final generation = ++_generation;
+    _attached++;
     _socket = socket;
     _subscription = socket.listen(
       (raw) => _handling = _handling.then((_) => _onRaw(generation, raw)),
@@ -184,6 +190,11 @@ class BoardSignal {
     _reconnecting = true;
     _attempts.failed();
     debugPrint('訊息連線：$why，換一條新的（連續第 ${_attempts.failedInARow} 次）');
+    // 舊的那條從現在起不算數：它晚到的訊息不能被當成「新的連線有回應了」，
+    // 它晚到的斷線通知也不能再觸發一次換連線。
+    _generation++;
+    unawaited(_subscription?.cancel());
+    _subscription = null;
     final stale = _socket;
     _socket = null;
     // 舊的那條多半已經卡住，正常的關閉流程可能等不到對方回應，這裡不等它。

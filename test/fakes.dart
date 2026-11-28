@@ -163,6 +163,9 @@ class FakeShotStore implements ShotStore {
   bool failOnCreate = false;
   bool failOnSave = false;
 
+  /// 有給的話，存檔會卡到它完成為止（模擬資料夾在沒回應的磁碟上）。
+  Completer<void>? hangOnSave;
+
   /// 建立過的資料夾，完整路徑。
   final List<String> folders = [];
 
@@ -202,6 +205,8 @@ class FakeShotStore implements ShotStore {
     required bool mirrored,
   }) async {
     if (failOnSave) throw Exception('磁碟滿了');
+    final hang = hangOnSave;
+    if (hang != null) await hang.future;
     saved.add((
       folder: folder,
       fileName: fileName,

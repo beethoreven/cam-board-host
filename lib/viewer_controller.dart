@@ -210,8 +210,14 @@ class ViewerController extends ChangeNotifier {
               mirrored: mirrored,
             )
             .timeout(_saveTimeout);
+        // 存檔的這段時間抄錄可能已經結束、甚至開始了下一次：不能算到新的那次頭上。
+        if (_recording.folder != folder) return;
         _recording.saved();
         _recordingError = null;
+      } on TimeoutException {
+        // 不等了，但那次寫檔還在進行，晚一點可能照樣寫成：這個檔名不能再給下一張用。
+        if (_recording.folder == folder) _recording.abandoned();
+        _recordingError = '照片存不進去，請確認資料夾還在、磁碟還有空間';
       } catch (_) {
         _recordingError = '照片存不進去，請確認資料夾還在、磁碟還有空間';
       }

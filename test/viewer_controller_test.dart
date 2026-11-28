@@ -421,6 +421,35 @@ void main() {
       expect(h.controller.recordingError, isNull);
     });
 
+    test('存檔等太久：不等了，下一張換一個檔名，晚寫成的那張不會被蓋掉', () {
+      fakeAsync((async) {
+        startWatching();
+        async.flushMicrotasks();
+        h.controller.startRecording();
+        async.flushMicrotasks();
+        final stuck = Completer<void>();
+        h.shots.hangOnSave = stuck;
+        h.link.emitShot(1);
+        async.elapse(const Duration(seconds: 31));
+
+        expect(h.controller.recordingError, contains('存不進去'));
+        expect(h.shots.saved, isEmpty);
+
+        h.shots.hangOnSave = null;
+        h.link.emitShot(2);
+        async.flushMicrotasks();
+        // 卡住的那次寫檔這時才寫成。
+        stuck.complete();
+        async.flushMicrotasks();
+
+        expect(h.shots.saved.map((shot) => shot.fileName).toSet(), {
+          '2026_11_25_14_30_05_001.png',
+          '2026_11_25_14_30_05_002.png',
+        });
+        expect(h.controller.savedCount, 1);
+      });
+    });
+
     test('按「不看了」時抄錄跟著結束', () async {
       await startWatching();
       await h.controller.startRecording();
