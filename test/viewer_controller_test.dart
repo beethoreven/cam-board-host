@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cam_board_core/cam_board_core.dart';
+import 'package:cam_board_host/viewer_controller.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart' hide pumpEventQueue;
 
@@ -450,6 +451,43 @@ void main() {
       expect(h.link.recordingSignals, ['start', 'received 11']);
 
       await pumpEventQueue();
+      expect(h.shots.saved, hasLength(1));
+    });
+
+    test('開始抄錄時刪掉了之前沒存完的暫時檔：跳提示說是哪一張，過一陣子消失', () {
+      fakeAsync((async) {
+        startWatching();
+        async.flushMicrotasks();
+        h.shots.oldLeftovers = [
+          (
+            folderName: '教室白板抄錄紀錄_26-11-27-11-31-10',
+            fileName: '2026_11_27_11_31_10_003.png',
+          ),
+        ];
+        h.controller.startRecording();
+        async.flushMicrotasks();
+
+        expect(
+          h.controller.cleanupNotice,
+          '有 1 張照片沒存完，暫存檔已刪掉：教室白板抄錄紀錄_26-11-27-11-31-10 第 003 張',
+        );
+
+        async.elapse(ViewerController.cleanupNoticeDuration);
+        expect(h.controller.cleanupNotice, isNull);
+      });
+    });
+
+    test('存下一張時刪掉了這次抄錄裡沒存完的暫時檔：也跳提示，照片照樣存', () async {
+      await startWatching();
+      await h.controller.startRecording();
+      expect(h.controller.cleanupNotice, isNull);
+      h.shots.leftovers = [
+        (folderName: '這次的資料夾', fileName: '2026_11_27_11_31_10_001.png'),
+      ];
+      h.link.emitShot(2);
+      await pumpEventQueue();
+
+      expect(h.controller.cleanupNotice, contains('這次的資料夾 第 001 張'));
       expect(h.shots.saved, hasLength(1));
     });
 

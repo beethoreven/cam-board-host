@@ -133,6 +133,28 @@ class ViewerController extends ChangeNotifier {
   String? get recordingError => _recordingError;
   String? _recordingError;
 
+  /// 刪掉了沒存完的暫時檔時的提示，過一陣子自己消失。
+  ///
+  /// 存到一半程式被關掉的那一張，看板端早就收到「收到了」的回報，
+  /// 不會有人知道它其實沒存成；刪暫時檔的時候說出來，使用者才知道少了哪一張。
+  String? get cleanupNotice => _cleanupNotice;
+  String? _cleanupNotice;
+  Timer? _cleanupNoticeTimer;
+
+  /// [cleanupNotice] 顯示多久。
+  static const cleanupNoticeDuration = Duration(seconds: 10);
+
+  void _reportLost(List<LostShot> lost) {
+    if (lost.isEmpty) return;
+    _cleanupNotice = describeLostShots(lost);
+    _cleanupNoticeTimer?.cancel();
+    _cleanupNoticeTimer = Timer(cleanupNoticeDuration, () {
+      _cleanupNotice = null;
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
   /// 「我要抄錄」：請使用者選一個位置，在裡面建立這次抄錄的資料夾，
   /// 之後看板端每拍一張就存一張。只有觀看中才能開始。
   Future<void> startRecording() async {
@@ -166,6 +188,9 @@ class ViewerController extends ChangeNotifier {
       }
       _recording.start(folder, startedAt);
       link.startRecording();
+      // 上一次抄錄到一半程式被關掉的話，那個資料夾裡會留下沒存完的暫時檔，
+      // 而且之後不會再有人去存那個資料夾。趁在同一個位置開始新的抄錄時刪掉並說出來。
+      unawaited(_shots.removeOldLeftovers(parent).then(_reportLost));
     } catch (_) {
       _recordingError = '沒辦法在這個位置建立資料夾，請換一個位置';
     }
@@ -220,6 +245,8 @@ class ViewerController extends ChangeNotifier {
       // 排隊等存檔的時候抄錄已經結束（或換了一次新的抄錄）就不存了。
       if (_recording.folder != folder) return;
       try {
+        // 之前有哪一張寫失敗、連暫時檔都刪不掉的話，趁現在刪掉並說出來。
+        _reportLost(await _shots.removeLeftovers(folder));
         await _shots
             .save(
               folder: folder,
@@ -339,6 +366,8 @@ class ViewerController extends ChangeNotifier {
     // 觀看結束，抄錄也跟著結束。連線已經要關了，不用另外通知看板端。
     _recording.stop();
     _recordingError = null;
+    _cleanupNoticeTimer?.cancel();
+    _cleanupNotice = null;
     _events?.cancel();
     _events = null;
     _link = null;
@@ -411,6 +440,7 @@ class ViewerController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _cleanupNoticeTimer?.cancel();
     _connectTimer?.cancel();
     _events?.cancel();
     _link?.close();

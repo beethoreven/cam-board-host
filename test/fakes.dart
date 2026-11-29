@@ -198,6 +198,24 @@ class FakeShotStore implements ShotStore {
     return path;
   }
 
+  /// 下一次清理時要回報「刪掉了這幾張沒存完的」。回報一次就清空。
+  List<LostShot> leftovers = [];
+  List<LostShot> oldLeftovers = [];
+
+  @override
+  Future<List<LostShot>> removeLeftovers(String folder) async {
+    final lost = leftovers;
+    leftovers = [];
+    return lost;
+  }
+
+  @override
+  Future<List<LostShot>> removeOldLeftovers(String parent) async {
+    final lost = oldLeftovers;
+    oldLeftovers = [];
+    return lost;
+  }
+
   /// 因為抄錄沒開始成而被收掉的資料夾。
   final List<String> discarded = [];
 
