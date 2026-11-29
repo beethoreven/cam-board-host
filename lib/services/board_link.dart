@@ -91,16 +91,16 @@ String describeConnectFailure(ConnectFailure failure) => switch (failure) {
   ConnectFailure.noWorkingPath => '兩台裝置之間的網路不通。有些熱點不允許裝置互相連線，請換一個網路',
 };
 
-/// 視訊連線走哪一種網路路徑，建置時用 `--dart-define=VIDEO_PATH=tcp|udp|any` 指定。
+/// 視訊連線走哪一種網路路徑，建置時用 `--dart-define=VIDEO_PATH=any|tcp|udp` 指定。
 ///
-/// **這是 tcp_test 分支上的實驗**：預設只走 TCP，用來驗證「UDP 那一條時通時不通、
-/// WebRTC 在兩條之間來回切」的網路上，只留 TCP 畫面會不會穩。`any` 是原本的行為
-/// （兩種都留、優先 UDP），`udp` 是對照用（只留 UDP）。只有鄉民端要改：
-/// 鄉民端不把不留的路徑送給看板端、也不把看板端送來的交給 WebRTC，
-/// 兩邊就只剩留下來的那一種可以配對，看板端的程式和通訊協定都不用動。
+/// 預設 `any`：兩種都留，由 WebRTC 自己選（優先 UDP）。`tcp`、`udp` 只留一種，
+/// 是查網路問題時做對照用的，不是給使用者的設定：鄉民端不把不留的路徑送給看板端、
+/// 也不把看板端送來的交給 WebRTC，兩邊就只剩留下來的那一種可以配對，
+/// 看板端的程式和通訊協定都不用動。實機上比過，只留 TCP 並不會比較穩
+/// （結論在專案的 CLAUDE.md），所以預設不改。
 const _videoPathSetting = String.fromEnvironment(
   'VIDEO_PATH',
-  defaultValue: 'tcp',
+  defaultValue: 'any',
 );
 
 /// 讀不懂的設定當成 `any`，並在紀錄裡說明（見 [WebRtcBoardLink.connect]）。
@@ -180,7 +180,7 @@ class WebRtcBoardLink implements BoardLink {
     }
     if (_closed) return;
     debugPrint(
-      '視訊路徑：這一版只留 ${videoPath.name}'
+      '視訊路徑：${videoPath == VideoPath.any ? '兩種都留' : '只留 ${videoPath.name}'}'
       '（VIDEO_PATH=$_videoPathSetting'
       '${VideoPath.parse(_videoPathSetting) == null ? '，看不懂，當成 any' : ''}）',
     );
@@ -339,11 +339,16 @@ class WebRtcBoardLink implements BoardLink {
       log.stateChanged('整體', state);
       if (!identical(_connection, connection)) return;
       if (state == RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
-        // 曾經有畫面：照規則重建。一開始就連不上：交給上層的連線逾時去說明原因。
+        // 曾經有畫面：照規則重建。
         if (_everHadPicture) {
           _restartVideo('視訊連線失敗');
-        } else {
+        } else if (videoPath == VideoPath.any) {
           _fail('畫面的連線中斷了');
+        } else {
+          // 只留一種路徑時，「失敗」不一定是最後的結果：自己這邊沒有路徑可試會先
+          // 宣告失敗，對方主動連過來之後又變成連上（實機上看到的）。這裡不結束，
+          // 真的連不上由上層的連線逾時處理。
+          debugPrint('路徑 鄉民端#$number：WebRTC 說連不上，還沒有過畫面，先不結束，等對方連過來');
         }
       }
     };
