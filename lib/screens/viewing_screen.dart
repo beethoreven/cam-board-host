@@ -65,21 +65,34 @@ class _ViewingScreenState extends State<ViewingScreen> {
                 ),
               ),
             ),
-            if (controller.recordingError case final error?)
+            if ([
+                  controller.recordingError,
+                  controller.cleanupNotice,
+                ].nonNulls.toList()
+                case final messages when messages.isNotEmpty)
               Align(
                 alignment: Alignment.topCenter,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
-                  child: Material(
-                    color: Colors.black87,
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Text(
-                        error,
-                        style: const TextStyle(color: Colors.white),
-                      ),
-                    ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final message in messages)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Material(
+                            color: Colors.black87,
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.all(8),
+                              child: Text(
+                                message,
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),

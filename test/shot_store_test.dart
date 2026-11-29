@@ -323,6 +323,113 @@ void main() {
       expect(File('$used/001.png').existsSync(), isTrue);
     });
 
+    const leftover = '2026_11_27_11_31_10_001.png.1732678270000000.part';
+
+    testWidgets('刪掉同一個資料夾裡沒存完的暫時檔，並回報是哪一張', (tester) async {
+      await tester.runAsync(() async {
+        final store = FileShotStore();
+        final folder = (await store.createFolder(
+          temp.path,
+          '甲班抄錄紀錄_26-11-27-11-31-10',
+        ))!;
+        File('$folder/$leftover').writeAsBytesSync([1, 2, 3]);
+        // 使用者自己放的東西，名稱不像我們的暫時檔：不能動。
+        File('$folder/筆記.part').writeAsBytesSync([1]);
+        File('$folder/別的.png').writeAsBytesSync([1]);
+
+        final lost = await store.removeLeftovers(folder);
+
+        expect(lost, [
+          (
+            folderName: '甲班抄錄紀錄_26-11-27-11-31-10',
+            fileName: '2026_11_27_11_31_10_001.png',
+          ),
+        ]);
+        final names = Directory(folder)
+            .listSync()
+            .map((e) => e.uri.pathSegments.last)
+            .toSet();
+        expect(names, {'筆記.part', '別的.png'});
+        // 沒有東西要刪時回報空的。
+        expect(await store.removeLeftovers(folder), isEmpty);
+      });
+    });
+
+    test('刪掉同一個位置下之前抄錄資料夾裡的暫時檔，並回報是哪一張', () async {
+      final store = FileShotStore();
+      final old = Directory('${temp.path}/甲班抄錄紀錄_26-11-27-11-31-10')
+        ..createSync();
+      File('${old.path}/$leftover').writeAsBytesSync([1, 2, 3]);
+      File('${old.path}/2026_11_27_11_31_10_001.png').writeAsBytesSync([1]);
+      // 不是抄錄的資料夾：就算裡面有長得像的檔案也不進去動。
+      final other = Directory('${temp.path}/我的文件')..createSync();
+      File('${other.path}/$leftover').writeAsBytesSync([1]);
+
+      final lost = await store.removeOldLeftovers(temp.path);
+
+      expect(lost.single.folderName, '甲班抄錄紀錄_26-11-27-11-31-10');
+      expect(lost.single.fileName, '2026_11_27_11_31_10_001.png');
+      expect(File('${old.path}/$leftover').existsSync(), isFalse);
+      expect(
+        File('${old.path}/2026_11_27_11_31_10_001.png').existsSync(),
+        isTrue,
+      );
+      expect(File('${other.path}/$leftover').existsSync(), isTrue);
+    });
+
+    test('提示寫出是哪個資料夾的第幾張', () {
+      expect(
+        describeLostShots([
+          (
+            folderName: '甲班抄錄紀錄_26-11-27-11-31-10',
+            fileName: '2026_11_27_11_31_10_003.png',
+          ),
+          (folderName: '甲班抄錄紀錄_26-11-27-11-31-10', fileName: '怪檔名.png'),
+        ]),
+        '有 2 張照片沒存完，暫存檔已刪掉：'
+        '甲班抄錄紀錄_26-11-27-11-31-10 第 003 張、'
+        '甲班抄錄紀錄_26-11-27-11-31-10 怪檔名.png',
+      );
+    });
+
+    testWidgets('正在存的那幾張，暫時檔不會被當成沒存完的刪掉', (tester) async {
+      await tester.runAsync(() async {
+        final store = FileShotStore();
+        final folder = (await store.createFolder(
+          temp.path,
+          '甲班抄錄紀錄_26-11-27-11-31-10',
+        ))!;
+
+        final saving = [
+          for (var i = 1; i <= 4; i++)
+            store.save(
+              folder: folder,
+              fileName: '00$i.png',
+              frame: grayFrame(),
+              rotation: ViewRotation.deg0,
+              mirrored: false,
+            ),
+        ];
+        // 存到一半的時候一直清：不能把正在寫的刪掉。
+        var done = false;
+        final sweeping = () async {
+          while (!done) {
+            expect(await store.removeLeftovers(folder), isEmpty);
+            await Future<void>.delayed(const Duration(milliseconds: 1));
+          }
+        }();
+        await Future.wait(saving);
+        done = true;
+        await sweeping;
+
+        final names = Directory(folder)
+            .listSync()
+            .map((e) => e.uri.pathSegments.last)
+            .toSet();
+        expect(names, {'001.png', '002.png', '003.png', '004.png'});
+      });
+    });
+
     testWidgets('存不進去時不會留下寫到一半的檔案', (tester) async {
       await tester.runAsync(() async {
         final store = FileShotStore();
