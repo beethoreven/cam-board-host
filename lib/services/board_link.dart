@@ -91,6 +91,21 @@ String describeConnectFailure(ConnectFailure failure) => switch (failure) {
   ConnectFailure.noWorkingPath => '兩台裝置之間的網路不通。有些熱點不允許裝置互相連線，請換一個網路',
 };
 
+/// 視訊連線走哪一種網路路徑，建置時用 `--dart-define=VIDEO_PATH=tcp|udp|any` 指定。
+///
+/// **這是 tcp_test 分支上的實驗**：預設只走 TCP，用來驗證「UDP 那一條時通時不通、
+/// WebRTC 在兩條之間來回切」的網路上，只留 TCP 畫面會不會穩。`any` 是原本的行為
+/// （兩種都留、優先 UDP），`udp` 是對照用（只留 UDP）。只有鄉民端要改：
+/// 鄉民端不把不留的路徑送給看板端、也不把看板端送來的交給 WebRTC，
+/// 兩邊就只剩留下來的那一種可以配對，看板端的程式和通訊協定都不用動。
+const _videoPathSetting = String.fromEnvironment(
+  'VIDEO_PATH',
+  defaultValue: 'tcp',
+);
+
+/// 讀不懂的設定當成 `any`，並在紀錄裡說明（見 [WebRtcBoardLink.connect]）。
+final VideoPath videoPath = VideoPath.parse(_videoPathSetting) ?? VideoPath.any;
+
 /// 用 WebSocket 交換連線資訊、用 WebRTC 接收畫面。
 ///
 /// 兩條連線各自會救（規則在 core 的 `recovery.dart`）：訊息連線卡住時由
@@ -130,6 +145,15 @@ class WebRtcBoardLink implements BoardLink {
   /// 上一次記下「已經幾秒沒有新畫面」是記到第幾秒，避免同一秒記兩次。
   int _notedStall = 0;
 
+  /// 目前這條視訊連線上，兩邊的網路路徑各留了幾條、丟了幾條（只用來寫紀錄）。
+  int _keptRemote = 0;
+  int _droppedRemote = 0;
+  int _keptLocal = 0;
+  int _droppedLocal = 0;
+
+  static int _candidateLines(String sdp) =>
+      'a=candidate:'.allMatches(sdp).length;
+
   /// 看板端的網路路徑常常比我們處理完它的連線資訊還早到，先留著。
   /// 每一條視訊連線各用一個。
   CandidateGate _candidates = CandidateGate((_) async {});
@@ -155,6 +179,11 @@ class WebRtcBoardLink implements BoardLink {
       return;
     }
     if (_closed) return;
+    debugPrint(
+      '視訊路徑：這一版只留 ${videoPath.name}'
+      '（VIDEO_PATH=$_videoPathSetting'
+      '${VideoPath.parse(_videoPathSetting) == null ? '，看不懂，當成 any' : ''}）',
+    );
     final signal = BoardSignal(
       uri: board.signalUri,
       viewerName: viewerName,
@@ -186,6 +215,11 @@ class WebRtcBoardLink implements BoardLink {
         case CandidateMessage():
           await _candidates.add(message);
         case CandidatesDoneMessage():
+          debugPrint(
+            '路徑：看板端的路徑送完了。看板端的留 $_keptRemote 條、不留 $_droppedRemote 條；'
+            '自己的到目前留 $_keptLocal 條、不留 $_droppedLocal 條'
+            '${_keptRemote == 0 ? '。看板端沒有一條留得下來，這條視訊連線連不起來' : ''}',
+          );
           // 只用來判斷連不上的原因，不交給視訊連線：
           // 判定連不上靠的是我們自己的逾時（見 ViewerController）。
           _events.add(const ConnectAdvanced(ConnectStage.pathsComplete));
@@ -239,15 +273,34 @@ class WebRtcBoardLink implements BoardLink {
       },
     );
     _log = log;
-    final candidates = CandidateGate(
-      (candidate) async => connection.addCandidate(
-        RTCIceCandidate(
-          candidate.candidate,
-          candidate.sdpMid,
-          candidate.sdpMLineIndex,
-        ),
-      ),
-    );
+    final candidates = CandidateGate((candidate) async {
+      final kept = videoPath.keeps(candidate.candidate);
+      debugPrint(
+        '路徑 鄉民端#$number：看板端的 ${describeCandidate(candidate.candidate)}'
+        '${kept ? '' : '（不留，沒有交給視訊連線）'}',
+      );
+      if (!kept) {
+        _droppedRemote++;
+        return;
+      }
+      _keptRemote++;
+      try {
+        await connection.addCandidate(
+          RTCIceCandidate(
+            candidate.candidate,
+            candidate.sdpMid,
+            candidate.sdpMLineIndex,
+          ),
+        );
+      } catch (e) {
+        debugPrint('路徑 鄉民端#$number：視訊連線不收這一條（$e）');
+        rethrow;
+      }
+    });
+    _keptRemote = 0;
+    _droppedRemote = 0;
+    _keptLocal = 0;
+    _droppedLocal = 0;
     _candidates = candidates;
     connection.onIceConnectionState = (state) => log.stateChanged('ICE', state);
     connection.onSignalingState = (state) => log.stateChanged('交換連線資訊', state);
@@ -264,6 +317,16 @@ class WebRtcBoardLink implements BoardLink {
       final text = candidate.candidate;
       if (text == null || text.isEmpty) return;
       if (!identical(_connection, connection)) return;
+      final kept = videoPath.keeps(text);
+      debugPrint(
+        '路徑 鄉民端#$number：自己的 ${describeCandidate(text)}'
+        '${kept ? '' : '（不留，沒有送給看板端）'}',
+      );
+      if (!kept) {
+        _droppedLocal++;
+        return;
+      }
+      _keptLocal++;
       _signal?.send(
         CandidateMessage(
           candidate: text,
@@ -284,13 +347,23 @@ class WebRtcBoardLink implements BoardLink {
         }
       }
     };
+    final offer = videoPath.filterSdp(offerSdp);
+    debugPrint(
+      '路徑 鄉民端#$number：看板端的連線資訊裡直接帶著 '
+      '${_candidateLines(offerSdp)} 條路徑，留 ${_candidateLines(offer)} 條',
+    );
     await connection.setRemoteDescription(
-      RTCSessionDescription(offerSdp, 'offer'),
+      RTCSessionDescription(offer, 'offer'),
     );
     await candidates.open();
     final answer = await connection.createAnswer();
     await connection.setLocalDescription(answer);
-    _signal?.send(AnswerMessage(sdp: answer.sdp!));
+    final answerSdp = videoPath.filterSdp(answer.sdp!);
+    debugPrint(
+      '路徑 鄉民端#$number：自己的連線資訊裡直接帶著 '
+      '${_candidateLines(answer.sdp!)} 條路徑，留 ${_candidateLines(answerSdp)} 條',
+    );
+    _signal?.send(AnswerMessage(sdp: answerSdp));
     log.start();
   }
 
