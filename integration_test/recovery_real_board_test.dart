@@ -15,6 +15,10 @@ import 'package:integration_test/integration_test.dart';
 /// 用 `--dart-define=BOARD=<看板端畫面上顯示的位址>` 指定位址；沒指定時跳過。
 const _boardAddress = String.fromEnvironment('BOARD');
 
+/// 每次請人按拍照之後等幾秒。按的人沒辦法馬上看到提示時（例如遠端操作），
+/// 用 `--dart-define=SHOT_WAIT=60` 拉長。
+const _shotWait = int.fromEnvironment('SHOT_WAIT', defaultValue: 20);
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -75,12 +79,12 @@ void main() {
       link.startRecording();
 
       say('請在看板端按拍照（正常）');
-      await waitUntil(() => shots.length == 1, 20, '第 1 張照片');
+      await waitUntil(() => shots.length == 1, _shotWait, '第 1 張照片');
 
       link.debugStallSignal();
       say('訊息連線卡住了。請在看板端按拍照（卡住中）');
       await waitUntil(() => link.debugSignalReconnects >= 1, 15, '換了一條新的訊息連線');
-      await waitUntil(() => shots.length >= 2, 25, '卡住時拍的那一張被補送過來');
+      await waitUntil(() => shots.length >= 2, _shotWait + 5, '卡住時拍的那一張被補送過來');
       expect(shots.toSet(), hasLength(2), reason: '兩張的編號不同');
 
       final before = link.debugVideoConnections;
@@ -90,7 +94,7 @@ void main() {
       await waitUntil(() => link.debugFramesDecoded > 0, 15, '重建後又解出畫面');
 
       say('請在看板端按拍照（救回來之後）');
-      await waitUntil(() => shots.length >= 3, 20, '救回來之後照片仍然收得到');
+      await waitUntil(() => shots.length >= 3, _shotWait, '救回來之後照片仍然收得到');
       expect(ended, isNull);
     } finally {
       await events.cancel();
