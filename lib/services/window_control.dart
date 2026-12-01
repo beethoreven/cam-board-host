@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:cam_board_core/cam_board_core.dart';
 import 'package:flutter/widgets.dart' show Widget;
 import 'package:nativeapi/nativeapi.dart' as native;
 import 'package:window_manager/window_manager.dart' show DragToMoveArea;
+
+import 'own_window_windows.dart';
 
 /// 螢幕上的一塊區域：位置加大小。
 typedef ScreenArea = ({double left, double top, Dimensions size});
@@ -33,7 +37,26 @@ abstract interface class WindowControl {
 /// 取得螢幕可用範圍原本該用 screen_retriever，但它的最新版要求 Flutter 3.50，
 /// 而且和 window_manager 0.6.0 依賴的 nativeapi 版本衝突，所以直接用 nativeapi。
 class NativeWindowControl implements WindowControl {
-  native.Window get _window => native.WindowManager.instance.getCurrent()!;
+  /// 鄉民端自己的視窗。
+  ///
+  /// macOS 上套件的「目前的視窗」一定拿得到（沒有主視窗時它會退回第一個視窗）。
+  /// Windows 上它只認作用中的視窗，視窗被隱藏時是空的；看板端按「不給看了」的時候
+  /// 鄉民端不一定在使用者面前，所以 Windows 上第一次拿到之後記住它的編號，之後一律
+  /// 用編號找，一開始就拿不到時改成自己去找（見 [findOwnWindowOnWindows]）。
+  native.Window get _window {
+    final manager = native.WindowManager.instance;
+    if (!Platform.isWindows) return manager.getCurrent()!;
+    final id = _windowId;
+    final known = id == null ? null : manager.get(id);
+    if (known != null) return known;
+    final found = manager.getCurrent() ?? findOwnWindowOnWindows();
+    if (found == null) throw StateError('找不到鄉民端自己的視窗');
+    _windowId = found.id;
+    return found;
+  }
+
+  /// Windows 上記住的視窗編號，見 [_window]。
+  int? _windowId;
 
   /// 進入觀看之前的視窗位置和大小，回到清單時還原。
   native.Rectangle? _listBounds;
@@ -101,6 +124,10 @@ class NativeWindowControl implements WindowControl {
     if (saved == null) return;
     _listBounds = null;
     final window = _window;
+    // Windows 上縮到最小的視窗設了位置和大小也不會留下來，還原之後仍是觀看時的大小。
+    // 觀看被結束是使用者該知道的事，所以先把視窗叫回來再還原。
+    // macOS 上沒有驗過會不會這樣，先不動它的行為。
+    if (Platform.isWindows && window.isMinimized) window.restore();
     window.aspectRatio = 0;
     window.setFrameless(false);
     window.bounds = saved;

@@ -80,6 +80,19 @@ void main() {
       expect(h.window.videoMode, isFalse);
     });
 
+    test('看板端結束時視窗還原不了：畫面照樣回到清單，不會卡在觀看', () async {
+      await startWatching();
+      h.window.failOnShowList = true;
+      var notified = 0;
+      h.controller.addListener(() => notified++);
+
+      h.link.emitEnded('看板端不給看了');
+
+      expect(h.controller.state, ViewerState.browsing);
+      expect(h.controller.notice, '看板端不給看了');
+      expect(notified, 1, reason: '畫面要收到通知才會換回清單');
+    });
+
     test('看板端要配對碼：回到清單並記下是哪個看板；輸入後帶著配對碼再連一次', () async {
       await h.controller.watch(board);
       h.link.emitEnded('這個看板需要配對碼', reason: ByeReason.pairingRequired);

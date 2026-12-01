@@ -380,7 +380,13 @@ class ViewerController extends ChangeNotifier {
     _video = null;
     _notice = notice;
     _session.end(reason);
-    _window.showList();
+    try {
+      _window.showList();
+    } catch (error, stack) {
+      // 視窗還原不了也要把畫面換回清單：否則會停在沒有邊框、沒有關閉鈕的觀看視窗，
+      // 「不看了」也沒有反應（狀態已經是清單了），使用者只能強制結束程式。
+      debugPrint('回到清單時視窗還原失敗：$error\n$stack');
+    }
     notifyListeners();
   }
 

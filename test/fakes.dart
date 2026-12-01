@@ -144,6 +144,9 @@ class FakeWindow implements WindowControl {
   /// 目前是不是觀看用的無邊框視窗。
   bool videoMode = false;
 
+  /// 設成 true 時，切回清單用的視窗會失敗（真的視窗拿不到時就是這樣）。
+  bool failOnShowList = false;
+
   @override
   ScreenArea workArea() => area;
 
@@ -158,6 +161,7 @@ class FakeWindow implements WindowControl {
 
   @override
   void showList() {
+    if (failOnShowList) throw StateError('找不到視窗');
     videoMode = false;
     frame = _listFrame;
   }

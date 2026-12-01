@@ -31,10 +31,28 @@ String? startDebugLogFile(String fileName) {
       }
     };
     debugPrint('==== 開始記錄：${file.path}');
+    _logUncaughtErrors();
     return file.path;
   } catch (_) {
     return null;
   }
+}
+
+/// 沒有人接住的錯誤也記下來。正式版沒有終端機，不記的話這種錯誤完全沒有痕跡，
+/// 只看得到「畫面卡住了」。只多留紀錄：原本的處理照舊。
+void _logUncaughtErrors() {
+  final flutterHandler = FlutterError.onError;
+  FlutterError.onError = (details) {
+    debugPrint(
+      '沒有接住的錯誤（${details.library}）：${details.exception}\n${details.stack}',
+    );
+    flutterHandler?.call(details);
+  };
+  final platformHandler = PlatformDispatcher.instance.onError;
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('沒有接住的錯誤：$error\n$stack');
+    return platformHandler?.call(error, stack) ?? false;
+  };
 }
 
 /// 每秒把一條視訊連線的統計記下來，連線狀態一變也記。
