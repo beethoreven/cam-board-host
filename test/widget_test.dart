@@ -278,6 +278,39 @@ void main() {
       expect(find.text('看板端不給看了'), findsOneWidget);
     });
 
+    testWidgets('被看板端請出去：回到清單並顯示「你被趕走了」', (tester) async {
+      await pumpApp(tester);
+      await startWatching(tester);
+      viewer.link.emitEnded('你被趕走了', reason: ByeReason.removed);
+      await tester.pumpAndSettle();
+
+      expect(find.text('看板清單'), findsOneWidget);
+      expect(find.text('你被趕走了'), findsOneWidget);
+    });
+
+    testWidgets('被請出去之後清單上不會出現配對碼輸入框，看板還在清單上', (tester) async {
+      await pumpApp(tester);
+      await startWatching(tester);
+      viewer.link.emitEnded('你被趕走了', reason: ByeReason.removed);
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const Key('pairingCode')), findsNothing);
+      expect(find.text('甲班'), findsOneWidget);
+    });
+
+    testWidgets('點了看板馬上被拒絕（之前被請出去過）：留在清單並顯示「你被趕走了」', (tester) async {
+      await pumpApp(tester);
+      browser.emitFound('甲班', a);
+      await tester.pump();
+      await tester.tap(find.text('甲班'));
+      await tester.pump();
+      viewer.link.emitEnded('你被趕走了', reason: ByeReason.removed);
+      await tester.pumpAndSettle();
+
+      expect(find.text('看板清單'), findsOneWidget);
+      expect(find.text('你被趕走了'), findsOneWidget);
+    });
+
     testWidgets('看板端要配對碼：清單上出現輸入框，送出後帶著配對碼再連', (tester) async {
       await pumpApp(tester);
       browser.emitFound('甲班', a);

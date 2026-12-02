@@ -361,4 +361,5 @@ String describeByeReason(ByeReason reason) => switch (reason) {
   ByeReason.pairingWrong => '配對碼不對',
   ByeReason.pairingLocked => '配對碼錯太多次，請過 30 秒再試',
   ByeReason.viewerLeft => '已結束觀看',
+  ByeReason.removed => '你被趕走了',
 };

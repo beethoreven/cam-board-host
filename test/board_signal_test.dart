@@ -287,6 +287,73 @@ void main() {
     expect(end.reason, ByeReason.boardStopped);
   });
 
+  group('被看板端請出去', () {
+    test('說明文字是「你被趕走了」', () {
+      expect(describeByeReason(ByeReason.removed), '你被趕走了');
+    });
+
+    test('說明文字跟「不給看了」不一樣，使用者分得出來', () {
+      expect(
+        describeByeReason(ByeReason.removed),
+        isNot(describeByeReason(ByeReason.boardStopped)),
+      );
+    });
+
+    test('觀看中被請出去（看板端說完就關連線）：照這個原因結束', () async {
+      final signal = connectTo(board);
+      await signal.connect();
+      await wait(100);
+
+      board.connections.single.dismiss(ByeReason.removed);
+
+      final end = await signal.ended.timeout(const Duration(seconds: 2));
+      expect(end.reason, ByeReason.removed);
+      expect(end.message, '你被趕走了');
+    });
+
+    test('被請出去之後不會自己再連回去', () async {
+      final signal = connectTo(board);
+      await signal.connect();
+      await wait(100);
+
+      board.connections.single.dismiss(ByeReason.removed);
+      await signal.ended.timeout(const Duration(seconds: 2));
+      await wait(400);
+
+      expect(board.connections, hasLength(1));
+      expect(signal.reconnects, 0);
+    });
+
+    test('一加入就被拒絕（之前被請出去過）：照這個原因結束，不重連', () async {
+      board.refuseJoin = ByeReason.removed;
+      final signal = connectTo(board);
+      await signal.connect();
+
+      final end = await signal.ended.timeout(const Duration(seconds: 2));
+      expect(end.reason, ByeReason.removed);
+      expect(end.message, '你被趕走了');
+      await wait(400);
+      expect(board.connections, hasLength(1));
+    });
+
+    test('連線卡住時被請出去、換連線去接回才知道：照這個原因結束，不再試', () async {
+      board
+        ..refuseResume = true
+        ..resumeRefusal = ByeReason.removed;
+      final signal = connectTo(board);
+      await signal.connect();
+      await wait(100);
+      board.connections.single.mute();
+
+      final end = await signal.ended.timeout(const Duration(seconds: 2));
+      expect(end.reason, ByeReason.removed);
+      expect(end.message, '你被趕走了');
+      final attempts = board.connections.length;
+      await wait(400);
+      expect(board.connections, hasLength(attempts));
+    });
+  });
+
   test('自己結束觀看：告訴看板端，之後不再重連', () async {
     final signal = connectTo(board);
     await signal.connect();
@@ -325,6 +392,12 @@ class _FakeBoard {
   /// 收到接回的要求時回「結束」。
   bool refuseResume = false;
 
+  /// 拒絕接回時給的原因。
+  ByeReason resumeRefusal = ByeReason.boardStopped;
+
+  /// 不是 null 時，一收到加入的要求就用這個原因結束它（說完就關連線）。
+  ByeReason? refuseJoin;
+
   int get port => _server.port;
 
   static Future<_FakeBoard> start() async {
@@ -355,8 +428,10 @@ class _Connection {
       received.add(message);
       if (message is PingMessage) send(PongMessage(message.n));
       if (message is ResumeMessage && board.refuseResume) {
-        send(const ByeMessage(ByeReason.boardStopped));
+        send(ByeMessage(board.resumeRefusal));
       }
+      final refusal = board.refuseJoin;
+      if (message is JoinMessage && refusal != null) dismiss(refusal);
     }, onError: (Object _) {});
   }
 

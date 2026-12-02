@@ -139,6 +139,66 @@ void main() {
       expect(h.controller.pairingBoard, isNull);
     });
 
+    test('觀看中被看板端請出去：回到清單並記下「你被趕走了」', () async {
+      await startWatching();
+      h.link.emitEnded('你被趕走了', reason: ByeReason.removed);
+
+      expect(h.controller.state, ViewerState.browsing);
+      expect(h.controller.notice, '你被趕走了');
+    });
+
+    test('被請出去：視窗還原、不再留著連線', () async {
+      await startWatching();
+      h.link.emitEnded('你被趕走了', reason: ByeReason.removed);
+
+      expect(h.window.videoMode, isFalse);
+      expect(h.controller.link, isNull);
+      expect(h.controller.board, isNull);
+    });
+
+    test('被請出去不會跳出配對碼輸入框', () async {
+      await startWatching();
+      h.link.emitEnded('你被趕走了', reason: ByeReason.removed);
+
+      expect(h.controller.pairingBoard, isNull);
+    });
+
+    test('被請出去之後不會自己再連一次', () async {
+      await startWatching();
+      h.link.emitEnded('你被趕走了', reason: ByeReason.removed);
+      await pumpEventQueue();
+
+      expect(h.links, hasLength(1));
+    });
+
+    test('還在連線中就被拒絕（之前被請出去過）：回到清單並記下原因，視窗沒變過', () async {
+      await h.controller.watch(board);
+      h.link.emitEnded('你被趕走了', reason: ByeReason.removed);
+
+      expect(h.controller.state, ViewerState.browsing);
+      expect(h.controller.notice, '你被趕走了');
+      expect(h.window.videoMode, isFalse);
+      expect(h.controller.pairingBoard, isNull);
+    });
+
+    test('帶著配對碼加入卻被請出去：不再請使用者輸入配對碼', () async {
+      await h.controller.watch(board, code: '123456');
+      h.link.emitEnded('你被趕走了', reason: ByeReason.removed);
+
+      expect(h.controller.pairingBoard, isNull);
+      expect(h.controller.notice, '你被趕走了');
+    });
+
+    test('被請出去之後去看別的看板：上次的原因清掉', () async {
+      await startWatching();
+      h.link.emitEnded('你被趕走了', reason: ByeReason.removed);
+
+      await h.controller.watch(other);
+
+      expect(h.controller.notice, isNull);
+      expect(h.link.connectedTo, other);
+    });
+
     test('平常點看板不帶配對碼', () async {
       await h.controller.watch(board);
       expect(h.link.joinedWithCode, '');
@@ -566,6 +626,14 @@ void main() {
       h.link.emitEnded('看板端不給看了');
       await h.controller.watch(other);
       h.link.emitVideo(1920, 1080);
+
+      expect(h.controller.recording, isFalse);
+    });
+
+    test('被看板端請出去，抄錄跟著結束', () async {
+      await startWatching();
+      await h.controller.startRecording();
+      h.link.emitEnded('你被趕走了', reason: ByeReason.removed);
 
       expect(h.controller.recording, isFalse);
     });
