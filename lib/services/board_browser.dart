@@ -99,12 +99,16 @@ class BonsoirBoardBrowser implements BoardBrowser {
   }
 }
 
-/// 一個看板可能同時回報 IPv4 和 IPv6 位址。優先用 IPv4：
-/// 手機熱點上的 IPv6 多半是只在單一介面有效的位址，連線時還要額外指定介面。
+/// 一個看板可能同時回報好幾個位址。優先用區域網路上的（其他的連不過去，
+/// 見 `connectBoardSocket`），再來是 IPv4：手機熱點上的 IPv6 多半是只在單一介面
+/// 有效的位址，連線時還要額外指定介面。
 String? pickHost(List<String> addresses) {
   if (addresses.isEmpty) return null;
   return addresses.firstWhere(
-    (address) => !address.contains(':'),
-    orElse: () => addresses.first,
+    isLanPeer,
+    orElse: () => addresses.firstWhere(
+      (address) => !address.contains(':'),
+      orElse: () => addresses.first,
+    ),
   );
 }

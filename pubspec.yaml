@@ -23,6 +23,8 @@ dependencies:
   # Windows 上直接問系統自己的視窗是哪一個（見 lib/services/own_window_windows.dart）。
   ffi: ^2.2.0
   shared_preferences: ^2.5.6
+  # 自己送出 WebSocket 的升級要求時要算 SHA-1（見 lib/services/board_socket.dart）。
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:
