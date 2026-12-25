@@ -323,12 +323,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('這個看板需要配對碼'), findsOneWidget);
-      await tester.enterText(find.byKey(const Key('pairingCode')), '123456');
+      await tester.enterText(find.byKey(const Key('pairingCode')), '12345678');
       await tester.tap(find.text('送出'));
       await tester.pump();
 
       expect(viewer.links, hasLength(2));
-      expect(viewer.link.joinedWithCode, '123456');
+      expect(viewer.link.joinedWithCode, '12345678');
       // 收掉第二次連線的逾時計時，免得它留到測試結束之後。
       await viewer.controller.stop();
       await tester.pumpAndSettle();

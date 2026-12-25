@@ -83,13 +83,13 @@ void main() {
     final signal = BoardSignal(
       uri: Uri.parse('ws://127.0.0.1:${board.port}'),
       viewerName: '阿明',
-      code: '123456',
+      code: '12345678',
     );
     await signal.connect();
     await wait(100);
 
     final join = board.connections.single.received.first as JoinMessage;
-    expect(join.code, '123456');
+    expect(join.code, '12345678');
     await signal.close();
   });
 

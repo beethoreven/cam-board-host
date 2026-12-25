@@ -101,16 +101,16 @@ void main() {
       expect(h.controller.pairingBoard, board);
       expect(h.controller.notice, '這個看板需要配對碼');
 
-      await h.controller.submitPairingCode(' 123456 ');
+      await h.controller.submitPairingCode(' 12345678 ');
 
       expect(h.links, hasLength(2));
       expect(h.link.connectedTo, board);
-      expect(h.link.joinedWithCode, '123456');
+      expect(h.link.joinedWithCode, '12345678');
       expect(h.controller.pairingBoard, isNull);
     });
 
     test('配對碼不對：再請使用者輸入一次', () async {
-      await h.controller.watch(board, code: '000000');
+      await h.controller.watch(board, code: '00000000');
       h.link.emitEnded('配對碼不對', reason: ByeReason.pairingWrong);
 
       expect(h.controller.pairingBoard, board);
@@ -125,7 +125,7 @@ void main() {
       expect(h.controller.pairingBoard, isNull);
       expect(h.controller.notice, isNull);
       // 沒有要輸入的看板時，送出配對碼不做任何事。
-      await h.controller.submitPairingCode('123456');
+      await h.controller.submitPairingCode('12345678');
       expect(h.links, hasLength(1));
     });
 
@@ -182,7 +182,7 @@ void main() {
     });
 
     test('帶著配對碼加入卻被請出去：不再請使用者輸入配對碼', () async {
-      await h.controller.watch(board, code: '123456');
+      await h.controller.watch(board, code: '12345678');
       h.link.emitEnded('你被趕走了', reason: ByeReason.removed);
 
       expect(h.controller.pairingBoard, isNull);
