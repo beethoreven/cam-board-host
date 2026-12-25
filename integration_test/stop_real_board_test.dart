@@ -12,10 +12,11 @@ import 'package:integration_test/integration_test.dart';
 ///
 /// 需要一支和這台電腦在同一個網路、已經在看板端按了「註冊」的手機。
 /// 用 `--dart-define=BOARD=<看板端畫面上顯示的位址>` 指定位址；沒指定時跳過。
-/// 印出「請在看板端連按 5 次拍照，接著馬上按不給看了」後，要在 [_waitSeconds] 秒內做完。
+/// 印出「請在 10 秒內…」後，在看板端連按 5 次「拍照」，接著馬上按「不給看了」。
+/// 太晚按的話，看板端已經自己發現那一位沒有回應而切斷它，就測不到這件事了。
 /// 同時看手機：按下去的當下預覽就要停，接著回到等候中，相機的綠點消失。
 const _boardAddress = String.fromEnvironment('BOARD');
-const _waitSeconds = int.fromEnvironment('STOP_WAIT', defaultValue: 40);
+const _waitSeconds = int.fromEnvironment('STOP_WAIT', defaultValue: 20);
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -41,8 +42,6 @@ void main() {
     stuck
       ..add(const AnswerMessage(sdp: '').encode())
       ..add(const RecordStartMessage().encode());
-    await wait(500);
-    reading.pause();
 
     final link = WebRtcBoardLink();
     var hasVideo = false;
@@ -68,7 +67,9 @@ void main() {
       expect(hasVideo, isTrue, reason: '一開始要看得到畫面');
 
       // ignore: avoid_print
-      print('請在看板端連按 5 次拍照，接著馬上按不給看了');
+      print('請在 10 秒內在看板端連按 5 次拍照，接著馬上按不給看了');
+      // 從現在起不再收任何東西。
+      reading.pause();
       for (var i = 0; i < _waitSeconds * 4 && !ended.isCompleted; i++) {
         await wait(250);
       }
