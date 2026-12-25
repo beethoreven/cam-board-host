@@ -43,6 +43,18 @@ class BonsoirBoardBrowser implements BoardBrowser {
   BonsoirDiscovery? _discovery;
   StreamSubscription<BonsoirDiscoveryEvent>? _subscription;
   void Function()? _onStopped;
+  bool _closed = false;
+
+  /// 開始和停止排隊，一件做完才做下一件。不排隊的話，還在開的時候叫停會什麼都
+  /// 停不到，搜尋接著才開起來，之後就沒有人會停它。
+  Future<void> _queue = Future.value();
+
+  Future<void> _serial(Future<void> Function() action) {
+    final result = _queue.then((_) => action());
+    // 這一件失敗由叫它的人處理，不能讓後面排隊的也跟著失敗。
+    _queue = result.then<void>((_) {}, onError: (_) {});
+    return result;
+  }
 
   @override
   set onStopped(void Function()? handler) => _onStopped = handler;
@@ -51,8 +63,21 @@ class BonsoirBoardBrowser implements BoardBrowser {
   Stream<BoardBrowserEvent> get events => _events.stream;
 
   @override
-  Future<void> start() async {
-    await stop();
+  Future<void> start() => _serial(() async {
+    await _stop();
+    if (!_closed) await _start();
+  });
+
+  @override
+  Future<void> stop() => _serial(_stop);
+
+  /// 停掉，而且之後叫它開始也不會再開。程式要關閉時用。
+  Future<void> close() {
+    _closed = true;
+    return stop();
+  }
+
+  Future<void> _start() async {
     final discovery = BonsoirDiscovery(type: boardServiceType);
     await discovery.initialize();
     _discovery = discovery;
@@ -89,8 +114,7 @@ class BonsoirBoardBrowser implements BoardBrowser {
     await discovery.start();
   }
 
-  @override
-  Future<void> stop() async {
+  Future<void> _stop() async {
     await _subscription?.cancel();
     _subscription = null;
     final discovery = _discovery;
