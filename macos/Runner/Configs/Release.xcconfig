@@ -1,2 +1,6 @@
 #include "../../Flutter/Flutter-Release.xcconfig"
 #include "Warnings.xcconfig"
+
+// 不要讓 Xcode 自動加上開發用的權限（get-task-allow）：有它的話，同一個使用者執行的
+// 其他程式可以附加到這個 app 上、讀寫它的記憶體。正式版只要 Release.entitlements 裡寫的那些。
+CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO
